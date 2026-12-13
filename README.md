@@ -79,6 +79,7 @@ Full raw tables and measurement methodology are documented in [`docs/BENCHMARKS-
 ├── docs/
 │   ├── ROOT-CAUSES.md                         # Forensic analysis of all categories + Thermal Boomerang pitfalls
 │   ├── V92-FINDINGS.md                        # v9.2: wsf 68 fix, boot knee + tick, QSH sensor recovery, DCC tombstone, perf HAL, 90 W battery-keyed thermal
+│   ├── BT-HFP-CALL-AUDIO-FIX.md               # v9.8: Bluetooth HFP/eSCO two-way call audio fix (CODEC_TYPE_MIHC enum ABI mismatch + XMPacketizer patch)
 │   ├── BENCHMARKS-AND-TELEMETRY.md            # Complete BEFORE vs. AFTER telemetry (Pass 1–3 & v7.1 -> v7.3.1)
 │   └── KERNEL-GKI-TWEAKS.md                   # android15-6.6 KMI-safe power tweaks & runtime verification guide
 ├── prebuilt/                                  # Ready-to-deploy 16 KiB-aligned ARM64 binaries & Nyako hooks (see prebuilt/README.md)
@@ -94,7 +95,8 @@ Full raw tables and measurement methodology are documented in [`docs/BENCHMARKS-
 │   ├── 04-memory-vm-props/                    # post_boot RamSizeGB>=11 -> 12 GB branch (wsf 68, v9.2), complete system & vendor build.prop patches
 │   ├── 05-kernel-gki-defconfig/               # thermal-efficiency.fragment, GitHub Action, build.yml hook patch
 │   ├── 06-stability-fcm-ims/                  # v7.3.1 QtiImsExtConnector.smali, MiFodBridge.smali, dual cn.google.services removals, DeviceIdle GMS whitelist
-│   └── 07-v92-boot-stability/                 # v9.2 DCC rc ro.debuggable gate, cos17_thermal_once v96b CIL, OPlus perf HAL vendor CIL
+│   ├── 07-v92-boot-stability/                 # v9.2 DCC rc ro.debuggable gate, cos17_thermal_once v96b CIL, OPlus perf HAL vendor CIL
+│   └── 08-bt-hfp-call-audio/                  # v9.8 reference kernel CODEC_TYPE_MIHC enum patch for SM8750 bt_fm_swr.ko
 ├── src/
 │   ├── daemons/                               # cos17_thermal_once.c (v96b), cos17_dexopt_once.c (v2), cos17_memkiller_ctl.c, hdrpeakd.cpp, xtouch_tune.c, build_ndk.sh
 │   ├── fcm/                                   # fcm_plugin.cpp, java/com/nyako/fcm/FcmHooks.java, build_fcm.sh
@@ -112,6 +114,7 @@ Full raw tables and measurement methodology are documented in [`docs/BENCHMARKS-
     ├── patch_sensors_qsh_cct.py               # Offset-verified ELF patcher: sensors.qsh.so 0x1fa2672 -> 0x1fa2692
     ├── patch_sensors_qsh_abort.py             # v9.2 md5-guarded 4-byte patch: QSH aborts on SEE attribute timeout (102/102 sensors every boot)
     ├── patch_mi_thermald_battery_sensor.py    # v9.2 decrypt/patch/encrypt odm thermal-*.conf: charge limiter keyed on battery temp
+    ├── patch_bt_hal_xmpacketizer.py           # v9.8 SHA256-verified AArch64 patcher: XMPacketizer HFP/eSCO codec_id 0x0e -> 0x0f (cop_ver=4)
     └── patch_surfaceflinger_renderintent.py   # Offset-verified ELF patcher: SurfaceFlinger RenderIntent translation
 ```
 
@@ -214,6 +217,9 @@ python3 scripts/patch_libopex.py                     -i system_ext/lib64/libopex
 # v9.2 (positional args, md5-guarded; refuse anything but the known stock input)
 python3 scripts/patch_sensors_qsh_abort.py           vendor/lib64/sensors.qsh.so out/sensors.qsh.so
 python3 scripts/patch_mi_thermald_battery_sensor.py  odm/etc out/odm_etc   # needs the openssl CLI; writes the 83 changed confs
+
+# v9.8 (SHA256 + 16 KiB PT_LOAD guarded; restores two-way Bluetooth HFP/eSCO call audio on non-MIHC 6.12 kernels)
+python3 scripts/patch_bt_hal_xmpacketizer.py         -i vendor/lib64/hw/android.hardware.bluetooth@1.0-impl-qti.so -o out/android.hardware.bluetooth@1.0-impl-qti.so
 
 # Two-step libnyako_core.so pipeline (already baked into prebuilt/system/lib64/libnyako_core.so):
 ANDROID_NDK_HOME=/path/to/android-ndk-r29 \
@@ -329,3 +335,11 @@ Full analysis: [`docs/V92-FINDINGS.md`](docs/V92-FINDINGS.md).
 - **90 W wired charging** follows battery temperature, not the CPU-weighted skin sensor (83 battery-keyed `mi_thermald` confs).
 - **Battery UI "Charging speed" row** (notes only): needs a scoped `platform` mac_permissions entry and the `OplusAppPlatform` signature-whitelist entry for your signer.
 - **Removed** the Mi Wallet stack (`Miwallet`, `MITSMClient`, `MINextpay`, `PaymentService`, `UPTsmService`). Google Wallet / HCE payments don't use it.
+
+## v9.8 Update (`PLZ110_17.0.1.200(CN01)` + `6.12.120-android16`) — Bluetooth HFP/eSCO Two-Way Call Audio Fix
+
+Full analysis & live telemetry: [`docs/BT-HFP-CALL-AUDIO-FIX.md`](docs/BT-HFP-CALL-AUDIO-FIX.md).
+
+- **Root Cause (`CODEC_TYPE_MIHC` Off-By-One ABI Mismatch):** Stock Xiaomi 15 `bt_fm_swr.ko` defines `16` `codec_text[]` entries (`[14]=CODEC_TYPE_MIHC`, `[15]=CODEC_TYPE_INVALID`), whereas non-MIHC 6.12 SM8750 `bt_fm_swr.ko` omits `CODEC_TYPE_MIHC`, shifting `CODEC_TYPE_INVALID` (HFP eSCO raw PCM) down to `0x0e` (`14`). Xiaomi's `XMPacketizer` (`vendor/lib64/hw/android.hardware.bluetooth@1.0-impl-qti.so`) checks `codec_id == 0x0f` @ `8000|16000 Hz` to select `cop_ver = 4`, so receiving `0x0e` forwarded `codec_id=0x0e cop_ver=01/02` to `ganges` CP and left two-way Bluetooth call audio completely silent (`SWRS_SCP_STATUS=0`, `gsl_read -131`, `1000 ms` `VOIP_PLAYBACK` mutex stalls) while A2DP `AAC`/`SBC` (`0x01`/`0x00`) kept working.
+- **Rootless Surgical Vendor-HAL Fix ([`scripts/patch_bt_hal_xmpacketizer.py`](scripts/patch_bt_hal_xmpacketizer.py)):** 52-byte BTI-safe AArch64 trampoline (`0x1610bc -> 0x094f00`, exact `1,629,800 B`, `16 KiB PT_LOAD`, zero NEON, zero loops) remapping `codec_id 0x0e -> 0x0f` strictly when `sample_rate == 8000 || 16000` (compatible with both non-MIHC and MIHC kernels, zero kernel rebuild needed). Equivalent kernel reference diff in [`patches/08-bt-hfp-call-audio/bt_fm_swr_mihc_enum.patch`](patches/08-bt-hfp-call-audio/bt_fm_swr_mihc_enum.patch).
+- **Verified Live:** Clear two-way WhatsApp call audio over Bluetooth earbuds (`CODEC_ID_NO_CODEC (SINK/SOURCE)`, `COP VERSION: 4`, `gsl_read -131 = 0`, `VOIP_RECORD -22 = 0`, `VOIP_PLAYBACK` stalls `= 0`), intact A2DP `AAC`/`SBC`, zero CPU spin, and clean 30 s Screen-OFF release (`btfmcodec IDLE`, `AUDIO_BT_WAKELOCKS=0`, `psci_idle`, `GPU 160 MHz`).

@@ -1,0 +1,37 @@
+# Reference Kernel-Side Equivalent Patch (SM8750 / QTI audio-kernel bt_fm_swr)
+#
+# Context:
+#   Xiaomi 15 (dada) HyperOS vendor HALs (android.hardware.bluetooth@1.0-impl-qti.so
+#   XMPacketizer) expect Xiaomi's 16-entry codec_type enum where CODEC_TYPE_MIHC is
+#   at index 14 (0x0e) and CODEC_TYPE_INVALID (HFP/eSCO raw PCM / CODEC_ID_NO_CODEC)
+#   is at index 15 (0x0f).
+#
+#   Generic / OnePlus SM8750 audio-kernel trees omit CODEC_TYPE_MIHC, shifting
+#   CODEC_TYPE_INVALID down to index 14 (0x0e) and breaking HFP eSCO cop_ver=4
+#   selection in XMPacketizer.
+#
+#   Apply this reference patch ONLY when compiling a Xiaomi-specific bt_fm_swr.ko
+#   from source. If sharing one kernel across devices or avoiding kernel rebuilds,
+#   use scripts/patch_bt_hal_xmpacketizer.py instead (which is compatible with
+#   BOTH non-MIHC and MIHC kernels).
+#
+--- a/drivers/bluetooth/btfmcodec/btfm_swr_hw_interface.h
++++ b/drivers/bluetooth/btfmcodec/btfm_swr_hw_interface.h
+@@ -42,6 +42,7 @@ enum codec_type {
+ 	CODEC_TYPE_RVP,
+ 	CODEC_TYPE_SSC,
+ 	CODEC_TYPE_LHDC,
++	CODEC_TYPE_MIHC,
+ 	CODEC_TYPE_INVALID,
+ };
+ 
+--- a/drivers/bluetooth/btfmcodec/btfm_swr_hw_interface.c
++++ b/drivers/bluetooth/btfmcodec/btfm_swr_hw_interface.c
+@@ -58,6 +58,7 @@ static const char * const codec_text[] = {
+ 	"CODEC_TYPE_RVP",
+ 	"CODEC_TYPE_SSC",
+ 	"CODEC_TYPE_LHDC",
++	"CODEC_TYPE_MIHC",
+ 	"CODEC_TYPE_INVALID",
+ };
+ 
