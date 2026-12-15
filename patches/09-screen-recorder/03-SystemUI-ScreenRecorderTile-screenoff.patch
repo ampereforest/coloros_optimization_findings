@@ -1,0 +1,90 @@
+--- a/classes4/com/oplus/systemui/qs/tiles/ScreenRecorderTile.smali
++++ b/classes4/com/oplus/systemui/qs/tiles/ScreenRecorderTile.smali
+@@ -1532,21 +1532,46 @@
+ 
+     move-result v0
+ 
+-    if-eqz v0, :cond_79
++    if-eqz v0, :cond_8f
+ 
+     invoke-static {v3}, Lcom/oplusos/systemui/common/util/LogUtil;->isTagValid(Ljava/lang/String;)Z
+ 
+     move-result v0
+ 
+-    if-eqz v0, :cond_79
++    if-eqz v0, :cond_8f
+ 
+     const-string v0, "-->screenRecordDisabled disableScreenRecorder"
+ 
+     invoke-static {p0, v0, v2}, Lcom/android/settingslib/volume/MediaSessions$MediaControllerRecord$$ExternalSyntheticOutline0;->m(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+ 
+-    goto :goto_79
++    goto :goto_8f
+ 
+     :cond_5c
++    iget-object v0, p0, Lcom/android/systemui/qs/tileimpl/QSTileImpl;->mContext:Landroid/content/Context;
++
++    if-eqz v0, :cond_72
++
++    invoke-virtual {v0}, Landroid/content/Context;->getContentResolver()Landroid/content/ContentResolver;
++
++    move-result-object v0
++
++    if-eqz v0, :cond_72
++
++    const-string/jumbo v4, "recording_settings_screen_off_recording"
++
++    const/4 v5, 0x0
++
++    const/4 v6, -0x2
++
++    invoke-static {v0, v4, v5, v6}, Landroid/provider/Settings$System;->getIntForUser(Landroid/content/ContentResolver;Ljava/lang/String;II)I
++
++    move-result v0
++
++    if-ne v0, v1, :cond_72
++
++    return v5
++
++    :cond_72
+     iget-object v0, p0, Lcom/oplus/systemui/qs/tiles/ScreenRecorderTile;->keyguardRepository:Lcom/android/systemui/keyguard/data/repository/KeyguardRepository;
+ 
+     check-cast v0, Lcom/android/systemui/keyguard/data/repository/KeyguardRepositoryImpl;
+@@ -1555,7 +1580,7 @@
+ 
+     move-result v0
+ 
+-    if-eqz v0, :cond_7a
++    if-eqz v0, :cond_90
+ 
+     iget-object p0, p0, Lcom/android/systemui/qs/tileimpl/QSTileImpl;->TAG:Ljava/lang/String;
+ 
+@@ -1563,23 +1588,23 @@
+ 
+     move-result v0
+ 
+-    if-eqz v0, :cond_79
++    if-eqz v0, :cond_8f
+ 
+     invoke-static {v3}, Lcom/oplusos/systemui/common/util/LogUtil;->isTagValid(Ljava/lang/String;)Z
+ 
+     move-result v0
+ 
+-    if-eqz v0, :cond_79
++    if-eqz v0, :cond_8f
+ 
+     const-string v0, "-->screenRecordDisabled locked"
+ 
+     invoke-static {p0, v0, v2}, Lcom/android/settingslib/volume/MediaSessions$MediaControllerRecord$$ExternalSyntheticOutline0;->m(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+ 
+-    :cond_79
+-    :goto_79
++    :cond_8f
++    :goto_8f
+     return v1
+ 
+-    :cond_7a
++    :cond_90
+     const/4 p0, 0x0
+ 
+     return p0
