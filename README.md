@@ -252,6 +252,10 @@ See [`docs/KERNEL-GKI-TWEAKS.md`](docs/KERNEL-GKI-TWEAKS.md) for adding `CONFIG_
 
 ---
 
+## v10.0 Update (`PLZ110_17.0.1.200(CN01)`) — System navigation back to CN + Breeno Touch / Circle to Search coexistence
+
+Why CN Settings rendered the Global `Other` card (`com.google.android.feature.CONTEXTUAL_SEARCH`), why the Breeno Touch row vanished (Global `ColorDirectService` has no `com.direct.home_navigation.enable` / `full_screen_ocr`), the 14-call-site Settings reroute, and measured hold latencies: [`docs/SYSTEM-NAVIGATION-CN-CTS-BREENO-TOUCH.md`](docs/SYSTEM-NAVIGATION-CN-CTS-BREENO-TOUCH.md).
+
 ## License
 
 All custom C/C++/Java sources, Python patch scripts, init files, and documentation in this repository are licensed under the [MIT License](LICENSE). Prebuilt binaries under [`prebuilt/`](prebuilt/) comprise our custom-compiled helpers and patched Nyako runtime hooks required for ColorOS 17 V6 integration; no proprietary Qualcomm/Xiaomi/OPPO stock HAL blobs are redistributed here.

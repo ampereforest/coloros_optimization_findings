@@ -1,0 +1,150 @@
+diff -ru old/com/oplus/settings/feature/navbar/NavCircleToSearchUi.smali new/com/oplus/settings/feature/navbar/NavCircleToSearchUi.smali
+--- a/smali_classes2/com/oplus/settings/feature/navbar/NavCircleToSearchUi.smali
++++ b/smali_classes2/com/oplus/settings/feature/navbar/NavCircleToSearchUi.smali
+@@ -185,6 +185,14 @@
+     return-void
+ .end method
+ 
++.method public static isGlobalCtsUi()Z
++    .registers 1
++
++    const/4 v0, 0x0
++
++    return v0
++.end method
++
+ .method public static onBreenoToggled(Landroidx/preference/PreferenceFragmentCompat;Z)V
+     .registers 5
+ 
+diff -ru old/com/oplus/settings/feature/navbar/NavigationBarSettingsFragment$4.smali new/com/oplus/settings/feature/navbar/NavigationBarSettingsFragment$4.smali
+--- a/smali_classes2/com/oplus/settings/feature/navbar/NavigationBarSettingsFragment$4.smali
++++ b/smali_classes2/com/oplus/settings/feature/navbar/NavigationBarSettingsFragment$4.smali
+@@ -272,7 +272,7 @@
+ 
+     if-eqz v2, :cond_8f
+ 
+-    invoke-static {}, Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isSupportCircleToSearch()Z
++    invoke-static {}, Lcom/oplus/settings/feature/navbar/NavCircleToSearchUi;->isGlobalCtsUi()Z
+ 
+     move-result v2
+ 
+@@ -315,7 +315,7 @@
+     invoke-interface {v0, v2}, Ljava/util/List;->add(Ljava/lang/Object;)Z
+ 
+     :cond_b3
+-    invoke-static {}, Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isSupportCircleToSearch()Z
++    invoke-static {}, Lcom/oplus/settings/feature/navbar/NavCircleToSearchUi;->isGlobalCtsUi()Z
+ 
+     move-result v2
+ 
+@@ -354,7 +354,7 @@
+     invoke-interface {v0, v2}, Ljava/util/List;->add(Ljava/lang/Object;)Z
+ 
+     :cond_de
+-    invoke-static {}, Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isSupportCircleToSearch()Z
++    invoke-static {}, Lcom/oplus/settings/feature/navbar/NavCircleToSearchUi;->isGlobalCtsUi()Z
+ 
+     move-result v2
+ 
+diff -ru old/com/oplus/settings/feature/navbar/NavigationBarSettingsFragment.smali new/com/oplus/settings/feature/navbar/NavigationBarSettingsFragment.smali
+--- a/smali_classes2/com/oplus/settings/feature/navbar/NavigationBarSettingsFragment.smali
++++ b/smali_classes2/com/oplus/settings/feature/navbar/NavigationBarSettingsFragment.smali
+@@ -1019,7 +1019,7 @@
+ 
+     iput-object v0, p0, Lcom/oplus/settings/feature/navbar/NavigationBarSettingsFragment;->mGestureCircleToSearchWakeYandexPref:Lcom/oplus/settings/widget/preference/SettingSwitchPreference;
+ 
+-    invoke-static {}, Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isSupportCircleToSearch()Z
++    invoke-static {}, Lcom/oplus/settings/feature/navbar/NavCircleToSearchUi;->isGlobalCtsUi()Z
+ 
+     move-result v0
+ 
+@@ -1501,7 +1501,7 @@
+ 
+     iput-object v0, p0, Lcom/oplus/settings/feature/navbar/NavigationBarSettingsFragment;->mCircleToSearchWakeYandex:Lcom/oplus/settings/widget/preference/SettingSwitchPreference;
+ 
+-    invoke-static {}, Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isSupportCircleToSearch()Z
++    invoke-static {}, Lcom/oplus/settings/feature/navbar/NavCircleToSearchUi;->isGlobalCtsUi()Z
+ 
+     move-result v0
+ 
+@@ -2629,7 +2629,7 @@
+ .method private needShowCircleToSearchDialog()Z
+     .registers 3
+ 
+-    invoke-static {}, Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isSupportCircleToSearch()Z
++    invoke-static {}, Lcom/oplus/settings/feature/navbar/NavCircleToSearchUi;->isGlobalCtsUi()Z
+ 
+     move-result v0
+ 
+@@ -2672,7 +2672,7 @@
+ .method private needShowHideGuideBarDialog()Z
+     .registers 3
+ 
+-    invoke-static {}, Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isSupportCircleToSearch()Z
++    invoke-static {}, Lcom/oplus/settings/feature/navbar/NavCircleToSearchUi;->isGlobalCtsUi()Z
+ 
+     move-result v0
+ 
+@@ -3017,7 +3017,7 @@
+ .method private updateCircleToSearchPrefState()V
+     .registers 5
+ 
+-    invoke-static {}, Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isSupportCircleToSearch()Z
++    invoke-static {}, Lcom/oplus/settings/feature/navbar/NavCircleToSearchUi;->isGlobalCtsUi()Z
+ 
+     move-result v0
+ 
+@@ -3441,7 +3441,7 @@
+     invoke-virtual {v3, v0}, Lcom/coui/appcompat/preference/COUIPreference;->setAssignment(Ljava/lang/CharSequence;)V
+ 
+     :cond_89
+-    invoke-static {}, Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isSupportCircleToSearch()Z
++    invoke-static {}, Lcom/oplus/settings/feature/navbar/NavCircleToSearchUi;->isGlobalCtsUi()Z
+ 
+     move-result v0
+ 
+@@ -3619,7 +3619,7 @@
+     invoke-virtual {p1, v4}, Landroidx/preference/PreferenceGroup;->addPreference(Landroidx/preference/Preference;)Z
+ 
+     :cond_4d
+-    invoke-static {}, Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isSupportCircleToSearch()Z
++    invoke-static {}, Lcom/oplus/settings/feature/navbar/NavCircleToSearchUi;->isGlobalCtsUi()Z
+ 
+     move-result p1
+ 
+@@ -3736,7 +3736,7 @@
+     invoke-virtual {p1, v4}, Landroidx/preference/PreferenceGroup;->removePreference(Landroidx/preference/Preference;)Z
+ 
+     :cond_c1
+-    invoke-static {}, Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isSupportCircleToSearch()Z
++    invoke-static {}, Lcom/oplus/settings/feature/navbar/NavCircleToSearchUi;->isGlobalCtsUi()Z
+ 
+     move-result p1
+ 
+@@ -4417,7 +4417,7 @@
+     invoke-virtual {p1, v1}, Landroidx/preference/PreferenceGroup;->addPreference(Landroidx/preference/Preference;)Z
+ 
+     :cond_4c
+-    invoke-static {}, Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isSupportCircleToSearch()Z
++    invoke-static {}, Lcom/oplus/settings/feature/navbar/NavCircleToSearchUi;->isGlobalCtsUi()Z
+ 
+     move-result p1
+ 
+@@ -4500,7 +4500,7 @@
+     invoke-virtual {p1, v1}, Landroidx/preference/PreferenceGroup;->removePreference(Landroidx/preference/Preference;)Z
+ 
+     :cond_9e
+-    invoke-static {}, Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isSupportCircleToSearch()Z
++    invoke-static {}, Lcom/oplus/settings/feature/navbar/NavCircleToSearchUi;->isGlobalCtsUi()Z
+ 
+     move-result p1
+ 
+@@ -4622,7 +4622,7 @@
+ 
+     move-result v0
+ 
+-    invoke-static {}, Lcom/oplus/settings/utils/CustomizeFeatureUtils;->isSupportCircleToSearch()Z
++    invoke-static {}, Lcom/oplus/settings/feature/navbar/NavCircleToSearchUi;->isGlobalCtsUi()Z
+ 
+     move-result v1
+ 
