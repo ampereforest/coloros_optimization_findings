@@ -1,0 +1,332 @@
+diff --git a/classes3/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor$mReceiver$1.smali b/classes3/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor$mReceiver$1.smali
+index a6eb25f..968a1c7 100644
+--- a/classes3/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor$mReceiver$1.smali
++++ b/classes3/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor$mReceiver$1.smali
+@@ -28,6 +28,15 @@
+ .method public onReceive(Landroid/content/Context;Landroid/content/Intent;)V
+     .registers 4
+ 
++    invoke-static {p1, p2}, Lcom/oplus/screenrecorder/liveupdate/LiveUpdateMode;->onControlBroadcast(Landroid/content/Context;Landroid/content/Intent;)Z
++
++    move-result v0
++
++    if-eqz v0, :cond_7
++
++    return-void
++
++    :cond_7
+     const-string p0, "context"
+ 
+     invoke-static {p1, p0}, Lkotlin/jvm/internal/h;->f(Ljava/lang/Object;Ljava/lang/String;)V
+diff --git a/classes3/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor.smali b/classes3/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor.smali
+index 6a5cc05..96ec66a 100644
+--- a/classes3/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor.smali
++++ b/classes3/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor.smali
+@@ -66,6 +66,10 @@
+ 
+     invoke-virtual {v0, v1}, Landroid/content/IntentFilter;->addAction(Ljava/lang/String;)V
+ 
++    const-string v1, "oplus.intent.action.RECORD_MIC_CLICK"
++
++    invoke-virtual {v0, v1}, Landroid/content/IntentFilter;->addAction(Ljava/lang/String;)V
++
+     iget-object v1, p0, Lcom/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor;->a:Landroid/content/Context;
+ 
+     iget-object p0, p0, Lcom/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor;->b:Landroid/content/BroadcastReceiver;
+diff --git a/classes3/com/oplus/screenrecorder/floatwindow/view/q1.smali b/classes3/com/oplus/screenrecorder/floatwindow/view/q1.smali
+index c4fe55a..2fcaddf 100644
+--- a/classes3/com/oplus/screenrecorder/floatwindow/view/q1.smali
++++ b/classes3/com/oplus/screenrecorder/floatwindow/view/q1.smali
+@@ -565,9 +565,30 @@
+ .method protected F()Lcom/oplus/screenrecorder/floatwindow/view/f0;
+     .registers 4
+ 
++    invoke-virtual {p0}, Lcom/oplus/screenrecorder/floatwindow/view/e;->K()Landroid/content/Context;
++
++    move-result-object v0
++
++    invoke-static {v0}, Lcom/oplus/screenrecorder/liveupdate/LiveUpdateMode;->isLive(Landroid/content/Context;)Z
++
++    move-result v1
++
++    if-eqz v1, :cond_15
++
++    new-instance v1, Lcom/oplus/screenrecorder/liveupdate/LiveIndicator;
++
++    new-instance v2, Lcom/oplus/screenrecorder/floatwindow/view/l1;
++
++    invoke-direct {v2, p0}, Lcom/oplus/screenrecorder/floatwindow/view/l1;-><init>(Lcom/oplus/screenrecorder/floatwindow/view/q1;)V
++
++    invoke-direct {v1, v0, v2}, Lcom/oplus/screenrecorder/liveupdate/LiveIndicator;-><init>(Landroid/content/Context;Lp9/l;)V
++
++    return-object v1
++
++    :cond_15
+     sget-boolean v0, Lcom/oplus/screenrecorder/common/SeedlingCommonUtil;->p:Z
+ 
+-    if-eqz v0, :cond_13
++    if-eqz v0, :cond_28
+ 
+     new-instance v0, Lcom/oplus/screenrecorder/seedlingcard/f;
+ 
+@@ -583,7 +604,7 @@
+ 
+     return-object v0
+ 
+-    :cond_13
++    :cond_28
+     invoke-virtual {p0}, Lcom/oplus/screenrecorder/floatwindow/view/e;->K()Landroid/content/Context;
+ 
+     move-result-object v0
+@@ -592,7 +613,7 @@
+ 
+     move-result v0
+ 
+-    if-eqz v0, :cond_2c
++    if-eqz v0, :cond_41
+ 
+     new-instance v0, Lcom/oplus/screenrecorder/floatwindow/view/g0;
+ 
+@@ -608,7 +629,7 @@
+ 
+     return-object v0
+ 
+-    :cond_2c
++    :cond_41
+     new-instance v0, Lcom/oplus/screenrecorder/floatwindow/view/e0;
+ 
+     invoke-virtual {p0}, Lcom/oplus/screenrecorder/floatwindow/view/e;->K()Landroid/content/Context;
+diff --git a/classes3/com/oplus/screenrecorder/setting/m0.smali b/classes3/com/oplus/screenrecorder/setting/m0.smali
+index 4b8c16c..e2bc418 100644
+--- a/classes3/com/oplus/screenrecorder/setting/m0.smali
++++ b/classes3/com/oplus/screenrecorder/setting/m0.smali
+@@ -3070,14 +3070,14 @@
+ 
+     if-nez p0, :cond_a
+ 
+-    goto/16 :goto_6f
++    goto/16 :goto_77
+ 
+     :cond_a
+     invoke-virtual {p0}, Landroidx/fragment/app/Fragment;->isDetached()Z
+ 
+     move-result v0
+ 
+-    if-nez v0, :cond_6f
++    if-nez v0, :cond_77
+ 
+     invoke-virtual {p0}, Landroidx/fragment/app/Fragment;->getView()Landroid/view/View;
+ 
+@@ -3085,20 +3085,20 @@
+ 
+     if-nez v0, :cond_17
+ 
+-    goto :goto_6f
++    goto :goto_77
+ 
+     :cond_17
+     iget-object v0, p0, Lcom/oplus/screenrecorder/setting/m0;->Z:Lcom/coui/appcompat/preference/COUIPreferenceCategory;
+ 
+-    if-eqz v0, :cond_6f
++    if-eqz v0, :cond_77
+ 
+     iget-object v0, p0, Lcom/oplus/screenrecorder/setting/m0;->a0:Lcom/oplus/screenrecorder/setting/RecordControlTypePreference;
+ 
+-    if-eqz v0, :cond_6f
++    if-eqz v0, :cond_77
+ 
+     iget-object v0, p0, Lcom/oplus/screenrecorder/setting/m0;->b0:Lcom/coui/appcompat/preference/COUIJumpPreference;
+ 
+-    if-eqz v0, :cond_6f
++    if-eqz v0, :cond_77
+ 
+     invoke-virtual {p0}, Landroidx/fragment/app/Fragment;->getContext()Landroid/content/Context;
+ 
+@@ -3106,18 +3106,18 @@
+ 
+     if-nez v0, :cond_2a
+ 
+-    goto :goto_6f
++    goto :goto_77
+ 
+     :cond_2a
+     iget v0, p0, Lcom/oplus/screenrecorder/setting/m0;->H0:I
+ 
+-    if-ne p1, v0, :cond_6f
++    if-ne p1, v0, :cond_77
+ 
+     iget-boolean p1, p0, Lcom/oplus/screenrecorder/setting/m0;->E0:Z
+ 
+     if-eqz p1, :cond_33
+ 
+-    goto :goto_6f
++    goto :goto_77
+ 
+     :cond_33
+     const-string p1, "RecordSettingFragment showOrHideControlType"
+@@ -3132,7 +3132,7 @@
+ 
+     const/4 v1, 0x1
+ 
+-    if-eqz p1, :cond_5b
++    if-eqz p1, :cond_63
+ 
+     iget-object p1, p0, Lcom/oplus/screenrecorder/setting/m0;->b0:Lcom/coui/appcompat/preference/COUIJumpPreference;
+ 
+@@ -3147,16 +3147,24 @@
+ 
+     iget-object p1, p0, Lcom/oplus/screenrecorder/setting/m0;->b0:Lcom/coui/appcompat/preference/COUIJumpPreference;
+ 
+-    if-eqz p4, :cond_51
++    invoke-virtual {p0}, Landroidx/fragment/app/Fragment;->getContext()Landroid/content/Context;
++
++    move-result-object p4
++
++    invoke-static {p4}, Lcom/oplus/screenrecorder/liveupdate/LiveUpdateMode;->isLive(Landroid/content/Context;)Z
++
++    move-result p4
++
++    if-eqz p4, :cond_59
+ 
+     sget p2, Lcom/oplus/screenrecorder/setting/R$string;->control_type_fluid:I
+ 
+-    goto :goto_53
++    goto :goto_5b
+ 
+-    :cond_51
++    :cond_59
+     sget p2, Lcom/oplus/screenrecorder/setting/R$string;->control_type_float:I
+ 
+-    :goto_53
++    :goto_5b
+     invoke-virtual {p0, p2}, Landroidx/fragment/app/Fragment;->getString(I)Ljava/lang/String;
+ 
+     move-result-object p0
+@@ -3165,16 +3173,16 @@
+ 
+     return-void
+ 
+-    :cond_5b
++    :cond_63
+     iget-object p1, p0, Lcom/oplus/screenrecorder/setting/m0;->Z:Lcom/coui/appcompat/preference/COUIPreferenceCategory;
+ 
+-    if-eqz p2, :cond_62
++    if-eqz p2, :cond_6a
+ 
+-    if-eqz p4, :cond_62
++    if-eqz p4, :cond_6a
+ 
+     move v0, v1
+ 
+-    :cond_62
++    :cond_6a
+     invoke-virtual {p1, v0}, Landroidx/preference/Preference;->M0(Z)V
+ 
+     iget-object p1, p0, Lcom/oplus/screenrecorder/setting/m0;->a0:Lcom/oplus/screenrecorder/setting/RecordControlTypePreference;
+@@ -3185,8 +3193,8 @@
+ 
+     invoke-virtual {p1, p2}, Lcom/oplus/screenrecorder/setting/RecordControlTypePreference;->a1(Lcom/oplus/screenrecorder/setting/RecordControlTypePreference$b;)V
+ 
+-    :cond_6f
+-    :goto_6f
++    :cond_77
++    :goto_77
+     return-void
+ .end method
+ 
+@@ -4971,7 +4979,7 @@
+ 
+     move-result-object p0
+ 
+-    invoke-static {p0}, Lcom/oplus/screenrecorder/common/m;->c(Landroid/app/Activity;)V
++    invoke-static {p0, v0}, Lcom/oplus/screenrecorder/liveupdate/LiveUpdateMode;->showChooser(Landroid/app/Activity;Lcom/coui/appcompat/preference/COUIPreference;)V
+ 
+     return v2
+ 
+diff --git a/classes3/d7/m.smali b/classes3/d7/m.smali
+index 7f76dd6..00b2bc0 100644
+--- a/classes3/d7/m.smali
++++ b/classes3/d7/m.smali
+@@ -308,17 +308,17 @@
+ .end method
+ 
+ .method private final f()Landroid/app/Notification;
+-    .registers 3
++    .registers 5
+ 
+-    iget-object p0, p0, Ld7/m;->h:Ls/h$c;
++    iget-object v2, p0, Ld7/m;->h:Ls/h$c;
+ 
+     invoke-static {}, Ljava/lang/System;->currentTimeMillis()J
+ 
+     move-result-wide v0
+ 
+-    invoke-virtual {p0, v0, v1}, Ls/h$c;->s(J)Ls/h$c;
++    invoke-virtual {v2, v0, v1}, Ls/h$c;->s(J)Ls/h$c;
+ 
+-    move-result-object p0
++    move-result-object v2
+ 
+     sget-object v0, Ld7/h;->a:Ld7/h;
+ 
+@@ -326,19 +326,27 @@
+ 
+     move-result-object v0
+ 
+-    invoke-virtual {p0, v0}, Ls/h$c;->a(Landroid/os/Bundle;)Ls/h$c;
++    invoke-virtual {v2, v0}, Ls/h$c;->a(Landroid/os/Bundle;)Ls/h$c;
+ 
+-    move-result-object p0
++    move-result-object v2
+ 
+-    invoke-virtual {p0}, Ls/h$c;->b()Landroid/app/Notification;
++    invoke-virtual {v2}, Ls/h$c;->b()Landroid/app/Notification;
+ 
+-    move-result-object p0
++    move-result-object v2
+ 
+     const-string v0, "build(...)"
+ 
+-    invoke-static {p0, v0}, Lkotlin/jvm/internal/h;->e(Ljava/lang/Object;Ljava/lang/String;)V
++    invoke-static {v2, v0}, Lkotlin/jvm/internal/h;->e(Ljava/lang/Object;Ljava/lang/String;)V
+ 
+-    return-object p0
++    iget-object v0, p0, Ld7/m;->a:Landroid/content/Context;
++
++    iget v1, p0, Ld7/m;->f:I
++
++    invoke-static {v0, v2, v1}, Lcom/oplus/screenrecorder/liveupdate/LiveUpdateMode;->transform(Landroid/content/Context;Landroid/app/Notification;I)Landroid/app/Notification;
++
++    move-result-object v2
++
++    return-object v2
+ .end method
+ 
+ .method private final k()V
+@@ -1046,6 +1054,8 @@
+ .method public final w(ZJJJ)V
+     .registers 11
+ 
++    invoke-static/range {p1 .. p7}, Lcom/oplus/screenrecorder/liveupdate/LiveUpdateMode;->onTime(ZJJJ)V
++
+     iget-object v0, p0, Ld7/m;->b:Lcom/oplus/screenrecorder/common/n;
+ 
+     new-instance v1, Ljava/lang/StringBuilder;
+@@ -1094,7 +1104,7 @@
+ 
+     rem-int/lit16 v0, v0, 0x258
+ 
+-    if-nez v0, :cond_5f
++    if-nez v0, :cond_62
+ 
+     iget-object v0, p0, Ld7/m;->b:Lcom/oplus/screenrecorder/common/n;
+ 
+@@ -1130,7 +1140,7 @@
+ 
+     iput-object v0, p0, Ld7/m;->g:Landroid/app/Notification;
+ 
+-    :cond_5f
++    :cond_62
+     invoke-direct/range {p0 .. p7}, Ld7/m;->x(ZJJJ)V
+ 
+     invoke-virtual {p0}, Ld7/m;->u()V

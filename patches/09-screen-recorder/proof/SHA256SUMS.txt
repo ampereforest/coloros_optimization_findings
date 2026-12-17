@@ -1,0 +1,7 @@
+2ba4bda3aa03eba54ca0d152c9339eae0ecba9aadad67a2069a45f5fa97fdd42  indicator-chooser.png
+c6bf06ee5367b6ff1367f60155ea00ac805b2071b54c04f12822f9bd3a8eb3b8  v2-capsule-recording-dot.png
+8d1e37f9f591af32f8c2702a5089bf9253afd4fd590c6a4c1ace1db53bc06700  v2-card-dark.png
+5fb267233d797f6d0dcddf578773b8f6c105b0fff8b6610f81bb4e72bc93e30a  v2-card-light-mic-on.png
+649f9f52ab530ce90163c13dcf191060a7837a16b7cdb9a3d072a60e6aab4d45  v2-qs-tile-unchanged.png
+288b94cc1b33722c8f9c322e78d6718e8043061b22f7c6bbcffa92c621d0d518  v2-settings-row-default-live-alerts.png
+e77467f1e90011796625bb3595fe954df6cf745bc83b2fe2b992360935b2c960  v2-ultra-noise-bitrate.txt
