@@ -1,6 +1,6 @@
-# ColorOS 17 `OplusScreenRecorder` Live-Alerts Fix (v2.2, `vc 170006007`)
+# ColorOS 17 `OplusScreenRecorder` Live-Alerts Fix (v2.3, `vc 170006008`)
 
-Reproducible root-cause forensics and APK-only, zero-loop fix for the broken **`Indicator location` -> Live Alerts** flow after re-signing ColorOS 17 (`PLZ110 17.0.1.200` / Android 17) `OplusScreenRecorder.apk` (`v17.6.6`) with a custom ROM/release key.
+Reproducible root-cause forensics and APK-only, zero-loop fix for the broken **`Indicator location` -> Live Alerts** flow after re-signing ColorOS 17 (`PLZ110 17.0.1.200` / Android 17) `OplusScreenRecorder.apk` (`v17.6.6`) with a custom ROM/release key — including **v2.3 clean-install / clear-data resilience** so the Live Alerts notch capsule works immediately after `pm uninstall-system-updates` + `pm clear` without needing a reboot.
 
 ---
 
@@ -25,22 +25,36 @@ Restoring the UMS-backed entry inside `Settings > Live Alerts` would require pat
 
 ---
 
-## 2. Why Android 17 `Notification.MetricStyle` Live Updates Works Without OCS or UMS
+## 2. Why Android 17 `MetricStyle` + Ongoing `CallStyle` Fallback Works Without OCS, UMS, or Reboot
 
-Tracing `SystemUI` (`OplusLiveAlertNotificationsRepository.filterNotificationEntry`) and `SystemUIPlugin` (`RequestHandler.onLiveNotificationPost` + `rule/d`):
+Tracing `services.jar` (`NotificationManagerService.fixNotificationWithChannel`, `AppOpsService.resetAllModes`), `oplus-services.jar` (`OplusNotificationPromotedController`), `SystemUI` (`OplusLiveAlertNotificationsRepository`), and `SystemUIPlugin` (`RequestHandler.onLiveNotificationPost`, `rule/d`, `CallStyleDataConverter`):
 
-- `SystemUI` routes any notification with `Notification.isPromotedOngoing()` into `SeedlingPlugin` (`SystemUIPlugin.apk`), which has **zero** `OpenCapabilityProvider` / `CARD_CLIENT` calls.
-- Inside `RequestHandler.onLiveNotificationPost`, `rule/d.i(android.template)` classifies styles into `{None, Standard, BigText, Custom, Progress, Call, Metric}`:
-  - `Standard` / `Progress` require cloud-pushed package/style allowlists (`rule/b` has no baked-in package defaults).
-  - **`NotificationLAStyle.Metric`** (`android.app.Notification$MetricStyle`, Android 17 / API 37) passes directly via `rule/d.f()` (`!isGroupSummary && isPromotedOngoing`) for **any package**, requiring **neither OCS nor UMS nor cloud allowlists**.
-- `OplusScreenRecorder.apk` **already declares `android.permission.POST_PROMOTED_NOTIFICATIONS`** (granted by default as a privileged system app), so zero manifest permission additions are needed.
-- The stock recording foreground notification (`0x7d3`, built in `d7/m` `RecordingNotifyControl`, channel importance >= LOW) uses custom `RemoteViews`, which disqualifies Android promoted ongoing status. Replacing it with a standard-template promoted `MetricStyle` notification in Live Alerts mode causes ColorOS SystemUI to render a native notch capsule and expanded shade card automatically.
+1. **Normal boot / upgrade path (`Notification.MetricStyle`, `liveAlertShowFlag=7`):**
+   - `SystemUI` routes promoted ongoing notifications (`FLAG_PROMOTED_ONGOING`, `0x40000`) into `SeedlingPlugin` (`SystemUIPlugin.apk`), which makes **zero** `OpenCapabilityProvider` / `CARD_CLIENT` calls.
+   - Inside `RequestHandler.onLiveNotificationPost`, `rule/d.i(android.template)` classifies styles into `{None, Standard, BigText, Custom, Progress, Call, Metric}`:
+     - `Standard` / `Progress` require cloud-pushed package allowlists (`rule/b` defaults empty).
+     - **`NotificationLAStyle.Metric`** (`android.app.Notification$MetricStyle`, Android 17 / API 37) passes directly via `rule/d.f()` (`!isGroupSummary && isPromotedOngoing`) for **any package**, requiring **neither OCS nor UMS nor cloud allowlists**.
+   - `OplusScreenRecorder.apk` already declares `android.permission.POST_PROMOTED_NOTIFICATIONS`, which `OplusNotificationPromotedController.initSysAppPromotedPermission()` (`oplus-services.jar`) grants at boot via `mAppOps.setUidMode(0xa3, uid, MODE_ALLOWED)`.
+   - Replacing the stock `RemoteViews` foreground notification (`0x7d3` in `d7/m` `RecordingNotifyControl`) with a promoted `MetricStyle` Live Update automatically renders both the native notch capsule and the 3-pill shade card (`Pause · Microphone · Done`).
+
+2. **Why v2.2 failed immediately after `pm uninstall-system-updates` + `pm clear` (Root Cause of v2.3 Fix):**
+   - Running `pm uninstall-system-updates com.oplus.screenrecorder` invokes `AppOpsService.resetAllModes(userId, "com.oplus.screenrecorder")` (`services.jar`), which **wipes `Uid mode: POST_PROMOTED_NOTIFICATIONS: allow` back to `MODE_IGNORED`** and strips `GRANTED_BY_DEFAULT`.
+   - `OplusNotificationPromotedController` (`oplus-services.jar`) **only** re-runs `updateNotificationPromotedPermissions()` during **boot** (`onStartPhase()`) and **`ACTION_USER_SWITCHED`** (`OplusNotificationManagerHelper$1`) — **never** on `PACKAGE_ADDED`, `PACKAGE_REPLACED`, or `PACKAGE_DATA_CLEARED`.
+   - Until the next reboot, `NotificationManagerService.fixNotificationWithChannel()` sees `checkPermissionForDataDelivery(POST_PROMOTED_NOTIFICATIONS) != 0` and strips `FLAG_PROMOTED_ONGOING`, causing `SystemUIPlugin` `rule/d.f()` to reject `MetricStyle` (`liveAlertShowFlag=0`) — leaving only a regular shade notification and **no notch capsule**.
+
+3. **v2.3 Clean-Install / Clear-Data Fallback (`Notification.CallStyle`, `liveAlertShowFlag=1`):**
+   - In `SystemUIPlugin` `rule/d.d()`, **`Notification.CallStyle` with `android.callType == 2` (`CALL_TYPE_ONGOING`)** and `!isGroupSummary` requires **no `isPromotedOngoing()` check, no `POST_PROMOTED_NOTIFICATIONS` AppOp, no OCS, no UMS, and no cloud allowlist** — returning `liveAlertShowFlag=7` if promoted else **`liveAlertShowFlag=1`**.
+   - `OplusLiveAlertNotificationsRepository` checks `(flag & 1) > 0` to call `addLiveAlert()`, rendering the **Live Alerts notch capsule** immediately.
+   - `CallStyleDataConverter` (`shared/data/parse/c`) inherits `NotificationStyleDataConverter.g()` (capsule icon -> reads **`extras["oplus_small_icon"]`** -> exact same `#FF6C61` `Ø 30 px` coral-red dot) and `s.i()` (reads `shortCriticalText` when paused or `android.showChronometer` when running -> exact same live stopwatch `00:xx` / `"Paused"`), while `c.r()` uses `Person.getIcon()` (set to `ctx.getApplicationInfo().icon` -> stock red camcorder app icon).
+   - At every notification post, `LiveUpdateMode.buildLiveUpdate()` checks `NotificationManager.canPostPromotedNotifications()`:
+     - **`true`** (normal boot / upgrade) -> posts **`MetricStyle`** (`FLAG_PROMOTED_ONGOING`, `entryFlag=7`, `Pause · Microphone · Done`).
+     - **`false`** (immediately after `uninstall-system-updates` + `pm clear` before reboot) -> posts **`CallStyle.forOngoingCall`** (`callType=2`, `entryFlag=1`, identical red-dot + stopwatch/`Paused` notch capsule + 3 working shade actions). On the next reboot, once `OplusNotificationPromotedController` restores `Uid mode: allow`, it automatically upgrades back to `MetricStyle` with zero user action.
 
 ---
 
-## 3. APK-Only Solution Architecture (v2.2, `vc 170006007`)
+## 3. APK-Only Solution Architecture (v2.3, `vc 170006008`)
 
-Everything ships inside `OplusScreenRecorder.apk` with **zero** changes to `services.jar`, `SystemUI.apk`, `SystemUIPlugin.apk`, `UMS.apk`, or `OpenCapabilityService.apk`, and **zero** background daemons, polling loops, or `java.util.Timer` threads.
+Everything ships inside `OplusScreenRecorder.apk` with **zero** changes to `services.jar`, `oplus-services.jar`, `SystemUI.apk`, `SystemUIPlugin.apk`, `UMS.apk`, or `OpenCapabilityService.apk`, and **zero** KernelSU modules, background daemons, polling loops, or `java.util.Timer` threads.
 
 ### 3.1 Payload Delta vs Base (`v17.6.6`, `vc 170006006`)
 
@@ -48,8 +62,8 @@ Everything ships inside `OplusScreenRecorder.apk` with **zero** changes to `serv
 | :--- | :--- |
 | `classes.dex`, `classes2.dex` | **Byte-identical** (untouched) |
 | `resources.arsc`, `res/` | **Byte-identical** (preserves RRO overlays & stock app/launcher/QS icons) |
-| `AndroidManifest.xml` | **4-byte in-place `versionCode` bump** (`170006006` -> `170006007`, binary AXML offset `18224`, attr `0x0101021b`, `TYPE_INT_DEC` `0x10`, `raw=-1`; identical file size `38,936 B`, zero string-pool changes) |
-| `classes3.dex` | **7 smali hooks** across 4 classes (5 `.smali` files) — see [`05-OplusScreenRecorder-livealerts-fix-v2.2.patch`](../patches/09-screen-recorder/05-OplusScreenRecorder-livealerts-fix-v2.2.patch) |
+| `AndroidManifest.xml` | **4-byte in-place `versionCode` bump** (`170006006` -> `170006008`, binary AXML offset `18224`, attr `0x0101021b`, `TYPE_INT_DEC` `0x10`, `raw=-1`; identical file size `38,936 B`, zero string-pool changes) |
+| `classes3.dex` | **7 smali hooks** across 4 classes (5 `.smali` files) — see [`05-OplusScreenRecorder-livealerts-fix-v2.3.patch`](../patches/09-screen-recorder/05-OplusScreenRecorder-livealerts-fix-v2.3.patch) |
 | `classes4.dex` *(new)* | Compiled from `src/screenrecorder-livealert/src/` (`LiveUpdateMode.java`, `LiveIndicator.java`) against Android 17 (API 37) `android.jar` + 16 compile-only stubs (`stubs/`, never packaged) |
 
 Keeping `resources.arsc` and `res/` byte-identical guarantees 100% compatibility with static RRO language overlays targeting `com.oplus.screenrecorder` and ensures launcher, app-list, status-bar, and Quick Settings icons remain bit-for-bit stock.
@@ -138,7 +152,7 @@ python3 scripts/build_screenrecorder_livealert_fix.py \
 
 - Pass `--no-debug-info` if you prefer stripping `.line` directives (the script's smali hooks match both stock debug-info and `--debug-info false` smali).
 - Signing credentials can also be supplied via `SR_KEYSTORE`, `SR_KS_KEY_ALIAS`, and `SR_KS_PASS`.
-- Because `android:versionCode` is bumped from `170006006` to `170006007` and signed with the **same release key** as the installed system APK, it installs cleanly over `/my_stock/priv-app/OplusScreenRecorder/` as an `UPDATED_SYSTEM_APP` while retaining `PRIVILEGED` permissions:
+- Because `android:versionCode` is bumped from `170006006` to `170006008` and signed with the **same release key** as the installed system APK, it installs cleanly over `/my_stock/priv-app/OplusScreenRecorder/` as an `UPDATED_SYSTEM_APP` while retaining `PRIVILEGED` permissions:
 
 ```bash
 adb install -r out/OplusScreenRecorder-livealert-fix.apk
@@ -160,22 +174,29 @@ Verified on ColorOS 17 (`PLZ110 17.0.1.200`, Android 17 / API 37, `1200×2670` O
 
 | Check | Result |
 | :--- | :--- |
-| **Package & Signatures** | `versionCode=170006007`, `versionName=17.6.6`, `UPDATED_SYSTEM_APP` + `PRIVILEGED`, V1/V2/V3 verified, `zipalign -c -P 16 4` OK, all 4 DEXes + `resources.arsc` `ZIP_STORED`. |
-| **Fresh-Default Mode** | With `recording_settings_indicator_live_update` absent, `Indicator location` defaults to **`Live Alerts`**. |
-| **Notch Capsule (Light & Dark)** | Solid coral-red dot **`Ø 30 px`** (`#FD6A5F` / `#FD6B5F` via video path vs native `#FD6D5F` `Ø 27–33 px`) + running stopwatch. No `FloatView` window. |
-| **Shade Card & Mic Toggle** | 3 actions (`Pause`/`Resume` · `Microphone` · `Done`). Toggling Microphone switches audio source `1 -> 4` (`AudioCapture startRecord` in ~87–92 ms) and `4 -> 1` (`stopRecord`) with `0` encoder restarts and `0` popup windows; line 2 updates live (`"Recording…"` <-> `"Microphone sound on"`). |
+| **Package & Signatures** | `versionCode=170006008`, `versionName=17.6.6`, `UPDATED_SYSTEM_APP` + `PRIVILEGED`, V1/V2/V3 verified, `zipalign -c -P 16 4` OK, all 4 DEXes + `resources.arsc` `ZIP_STORED`. |
+| **3× Clean-Slate Certification** | **3/3 consecutive PASS** (`pm uninstall-system-updates` -> `pm clear` -> delete `indicator_live_update` key -> `adb install -r` v2.3 -> start recording with normal first-run prompts only, `POST_PROMOTED_NOTIFICATIONS=ignore`): immediate Live Alerts notch capsule (`CallStyle callType=2`, `entryFlag=1`, `onShow-capsule`, `FloatView=0`, coral-red dot + live stopwatch), 3 shade actions, clean UI stop (`id=2003=0`, `ServiceRecord=0`). |
+| **Clear-Data-After-Update Survival** | **PASS**: `pm clear` + deleted `indicator_live_update` key with v2.3 already installed -> immediate Live Alerts notch capsule (`entryFlag=1`, `FloatView=0`, clean stop). |
+| **Post-Boot `MetricStyle` Path** | **PASS**: With `Uid mode: POST_PROMOTED_NOTIFICATIONS: allow` (matching `OplusNotificationPromotedController.onStartPhase()` after reboot), v2.3 posts promoted `Notification.MetricStyle` (`FLAG_PROMOTED_ONGOING`, `entryFlag=7`, `Pause · Microphone · Done` pills, pixel-identical red-dot notch capsule). |
+| **Notch Capsule (Light, Dark, Paused, Video)** | Solid coral-red dot **`Ø 30 px`** (`#FD6A5F` / `#FD6B5F` via video path vs native `#FD6D5F` `Ø 27–33 px`) + running stopwatch (or `"Paused"` when paused). Confirmed visible over full-screen Video Player playback on top-edge swipe-down. No `FloatView` window. |
+| **Shade Card & Mic Toggle** | Toggling Microphone switches audio source `1 -> 4` (`AudioCapture startRecord` in ~87–92 ms) and `4 -> 1` (`stopRecord`) with `0` encoder restarts and `0` popup windows; line 2 updates live (`"Recording…"` <-> `"Microphone sound on"`) in both `MetricStyle` and `CallStyle` modes. |
 | **Stock Icons Preserved** | Notification card icon, Quick Settings tile, launcher icon, and `res/` + `resources.arsc` are 100% unchanged. |
-| **Floating Window Parity** | Switching to `Floating Window` (`key=0`) restores stock `FloatView` (`[52,1811][308,1921]`, `isOnScreen=true`), stock custom notification (`0x7f0c0116`, not promoted, `0` `oplus_small_icon`), and empty notch. |
-| **Ultra `1200×2670` @ `120 fps` High-Entropy VBR** | `c2.qti.avc.encoder` H.264 High, config `mBitrate=32000000`, `mFrameRate=120`, `mIFrameInterval=1`: `0.14–0.22 Mbps` static, `1.3–7.6 Mbps` UI motion, **`189.6–199.74 Mbps` sustained for 11 s of full-screen 120 Hz color noise** at **`126–134 fps`** (see [`v2-ultra-noise-bitrate.txt`](../patches/09-screen-recorder/proof/v2-ultra-noise-bitrate.txt)). |
-| **Stability, Thermal & Idle** | `0` crashes / `FATAL EXCEPTION`, `0` ANRs, `0` recorder SELinux AVCs, `SystemUI` PID stable, recorder idle CPU **`0.0%`**, settled idle thermal `33.2 °C` SoC / `30.4 °C` battery. |
+| **Floating Window Parity** | Switching via COUI chooser to `Floating Window` (`key=0`) restores stock `FloatView` (`FLOAT_VIEW_COUNT=3`, `LIVE_ALERT_ADD_COUNT=0`), stock custom notification (`0x7f0c0116`), and empty notch; switching back restores `Live Alerts` (`key=1`). |
+| **Real Video-Player Ultra `32 Mbps` + `120 fps`** | Full-screen stock Video Player (`com.coloros.video`, muted `1912×1080` H.264 30 fps) recorded at Ultra `1200×2670` (`mBitrate=32000000`, `mFrameRate=120`, `mIFrameInterval=1`): `17.51 s`, `2,190` frames, **`avg_fps=125.14`** (`121–146 fps`), **`3.78 Mbps`** avg / **`8.66 Mbps`** 1s peak, AAC-LC `128 kbps`, `dropFrameRate=2.82%` (see [`v2.3-video-ultra-bitrate.txt`](../patches/09-screen-recorder/proof/v2.3-video-ultra-bitrate.txt)). |
+| **High-Entropy Ultra VBR Stress** | `c2.qti.avc.encoder` H.264 High (`mBitrate=32000000`, `mFrameRate=120`): `0.14–0.22 Mbps` static, `1.3–7.6 Mbps` UI motion, **`189.6–199.74 Mbps` sustained for 11 s of full-screen 120 Hz color noise** at **`126–134 fps`** (see [`v2-ultra-noise-bitrate.txt`](../patches/09-screen-recorder/proof/v2-ultra-noise-bitrate.txt)). |
+| **Stability, Thermal & Idle** | `0` crashes / `FATAL EXCEPTION`, `0` ANRs, `0` recorder/SystemUI SELinux AVCs, `NONCOMMENT_LOOP_HITS=0`, `OplusScreenRecorder` & `SystemUI` idle CPU **`0.0%`**, `psci_idle`, `GPUCLK=160 MHz`, settled idle thermal `33.9 °C` SoC / `29.9 °C` battery. |
 
 ### UI Proofs (`patches/09-screen-recorder/proof/`)
 
-| Notch Capsule (Red Dot) | Settings Row (Default) | COUI Chooser |
+| Notch Capsule (Clean-Install `CallStyle` over Video) | Notch Capsule (`CallStyle` Paused) | Shade Card (`CallStyle` Fallback, Mic On) |
+| :---: | :---: | :---: |
+| ![Capsule CallStyle Video](../patches/09-screen-recorder/proof/v2.3-capsule-callstyle-video.png) | ![Capsule CallStyle Paused](../patches/09-screen-recorder/proof/v2.3-capsule-callstyle-paused.png) | ![Shade CallStyle Mic On](../patches/09-screen-recorder/proof/v2.3-shade-callstyle-mic-on.png) |
+
+| Notch Capsule (Promoted `MetricStyle`) | Settings Row (Default) | COUI Chooser |
 | :---: | :---: | :---: |
 | ![Capsule Red Dot](../patches/09-screen-recorder/proof/v2-capsule-recording-dot.png) | ![Settings Row](../patches/09-screen-recorder/proof/v2-settings-row-default-live-alerts.png) | ![COUI Chooser](../patches/09-screen-recorder/proof/indicator-chooser.png) |
 
-| Shade Card (Light, Mic On) | Shade Card (Dark, Mic Off) | QS Tile (Stock Unchanged) |
+| Shade Card (`MetricStyle` Light, Mic On) | Shade Card (`MetricStyle` Dark, Mic Off) | QS Tile (Stock Unchanged) |
 | :---: | :---: | :---: |
 | ![Card Light Mic On](../patches/09-screen-recorder/proof/v2-card-light-mic-on.png) | ![Card Dark](../patches/09-screen-recorder/proof/v2-card-dark.png) | ![QS Tile](../patches/09-screen-recorder/proof/v2-qs-tile-unchanged.png) |
 
@@ -183,7 +204,8 @@ Verified on ColorOS 17 (`PLZ110 17.0.1.200`, Android 17 / API 37, `1200×2670` O
 
 ## 6. Known Limits
 
-1. **English `"Microphone"` pill width:** In ColorOS's `3 × 300 px` notification action-pill row, English `"Microphone"` (`permission_dialog_mic`) overflows the text box by ~1 glyph (rendered with ColorOS's edge fade). It is the shortest stock localized mic string; shorter locales (`de Mikrofon`, `zh 麦克风`, `ja マイク`, `ko 마이크`, `ru Микрофон`) fit without fade. Avoiding the fade in English would require adding a new custom string resource (breaking the 100% stock-string / byte-identical `resources.arsc` contract).
-2. **`Settings > Live Alerts` list still omits Screen Recording:** That list enumerates UMS `fluid_cloud` services, which remain gated on stock-signed OCS `CARD_CLIENT` auth (`1001`). Restoring that system list entry requires patching OCS or UMS rather than `OplusScreenRecorder.apk` alone.
-3. **Echo-tips popup suppressed:** `RecordEventType.I` (`MUX_AUDIO_MODE_FLOAT`) is intentionally omitted on mic toggle so the stock `1200×746` `FloatView` tips dialog does not appear on top of active recordings.
-4. **High-entropy Ultra bitrate overshoot:** On incompressible full-screen 120 Hz color noise, Qualcomm's stock `c2.qti.avc.encoder` VBR rate control peaks at `189–200 Mbps` despite `mBitrate=32000000` (proving VBR is uncapped; stock encoder behavior, untouched by this patch).
+1. **Pre-reboot `CallStyle` fallback stop button label:** Immediately after `pm uninstall-system-updates` + `pm clear` (before the next reboot), `POST_PROMOTED_NOTIFICATIONS` is `ignore` and v2.3 uses `Notification.CallStyle.forOngoingCall` so the Live Alerts notch capsule still appears immediately. Android's `Notification.CallStyle` framework hardcodes the 3rd shade button to `"Hang Up"` with a phone-end glyph (`call_notification_hang_up_action`). Tapping it cleanly stops recording and saves the clip, and after the next reboot (once `OplusNotificationPromotedController` restores `Uid mode: allow`) v2.3 automatically switches back to promoted `MetricStyle` (`Pause · Microphone · Done`).
+2. **English `"Microphone"` pill width:** In ColorOS's `3 × 300 px` notification action-pill row, English `"Microphone"` (`permission_dialog_mic`) overflows the text box by ~1 glyph (rendered with ColorOS's edge fade or ellipsis). It is the shortest stock localized mic string; shorter locales (`de Mikrofon`, `zh 麦克风`, `ja マイク`, `ko 마이크`, `ru Микрофон`) fit cleanly. Avoiding truncation in English would require adding a custom string resource (breaking the 100% stock-string / byte-identical `resources.arsc` contract).
+3. **`Settings > Live Alerts` list still omits Screen Recording:** That list enumerates UMS `fluid_cloud` services, which remain gated on stock-signed OCS `CARD_CLIENT` auth (`1001`). Restoring that system list entry requires patching OCS or UMS rather than `OplusScreenRecorder.apk` alone.
+4. **Echo-tips popup suppressed:** `RecordEventType.I` (`MUX_AUDIO_MODE_FLOAT`) is intentionally omitted on mic toggle so the stock `1200×746` `FloatView` tips dialog does not appear on top of active recordings.
+5. **High-entropy Ultra bitrate overshoot:** On incompressible full-screen 120 Hz color noise, Qualcomm's stock `c2.qti.avc.encoder` VBR rate control peaks at `189–200 Mbps` despite `mBitrate=32000000` (proving VBR is uncapped; stock encoder behavior, untouched by this patch).

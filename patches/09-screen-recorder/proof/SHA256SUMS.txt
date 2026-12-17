@@ -1,4 +1,8 @@
 2ba4bda3aa03eba54ca0d152c9339eae0ecba9aadad67a2069a45f5fa97fdd42  indicator-chooser.png
+113712e1dca7d0184a08164222f07f36bed8f5428327d2619b04a7b2a61fd646  v2.3-capsule-callstyle-paused.png
+c82ea7a89e87c117bc5ca142a008a2fb3fc7307c934ad6b208106c31054b74e6  v2.3-capsule-callstyle-video.png
+cb66385751d44ccedbcd1c73dd5067d960d45fd27029544fcc51e41c63f78bde  v2.3-shade-callstyle-mic-on.png
+01b8a65f0770c240d5ce6fd02b4290686dd4ea13e5323a1299d7698f776c86dd  v2.3-video-ultra-bitrate.txt
 c6bf06ee5367b6ff1367f60155ea00ac805b2071b54c04f12822f9bd3a8eb3b8  v2-capsule-recording-dot.png
 8d1e37f9f591af32f8c2702a5089bf9253afd4fd590c6a4c1ace1db53bc06700  v2-card-dark.png
 5fb267233d797f6d0dcddf578773b8f6c105b0fff8b6610f81bb4e72bc93e30a  v2-card-light-mic-on.png

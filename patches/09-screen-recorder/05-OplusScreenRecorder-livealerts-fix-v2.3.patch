@@ -1,7 +1,6 @@
-diff --git a/classes3/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor$mReceiver$1.smali b/classes3/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor$mReceiver$1.smali
-index a6eb25f..968a1c7 100644
---- a/classes3/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor$mReceiver$1.smali
-+++ b/classes3/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor$mReceiver$1.smali
+diff -ruN a/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor$mReceiver$1.smali b/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor$mReceiver$1.smali
+--- a/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor$mReceiver$1.smali
++++ b/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor$mReceiver$1.smali
 @@ -28,6 +28,15 @@
  .method public onReceive(Landroid/content/Context;Landroid/content/Intent;)V
      .registers 4
@@ -18,10 +17,9 @@ index a6eb25f..968a1c7 100644
      const-string p0, "context"
  
      invoke-static {p1, p0}, Lkotlin/jvm/internal/h;->f(Ljava/lang/Object;Ljava/lang/String;)V
-diff --git a/classes3/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor.smali b/classes3/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor.smali
-index 6a5cc05..96ec66a 100644
---- a/classes3/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor.smali
-+++ b/classes3/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor.smali
+diff -ruN a/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor.smali b/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor.smali
+--- a/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor.smali
++++ b/com/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor.smali
 @@ -66,6 +66,10 @@
  
      invoke-virtual {v0, v1}, Landroid/content/IntentFilter;->addAction(Ljava/lang/String;)V
@@ -33,10 +31,9 @@ index 6a5cc05..96ec66a 100644
      iget-object v1, p0, Lcom/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor;->a:Landroid/content/Context;
  
      iget-object p0, p0, Lcom/oplus/screenrecorder/floatwindow/monitor/NotificationControlMonitor;->b:Landroid/content/BroadcastReceiver;
-diff --git a/classes3/com/oplus/screenrecorder/floatwindow/view/q1.smali b/classes3/com/oplus/screenrecorder/floatwindow/view/q1.smali
-index c4fe55a..2fcaddf 100644
---- a/classes3/com/oplus/screenrecorder/floatwindow/view/q1.smali
-+++ b/classes3/com/oplus/screenrecorder/floatwindow/view/q1.smali
+diff -ruN a/com/oplus/screenrecorder/floatwindow/view/q1.smali b/com/oplus/screenrecorder/floatwindow/view/q1.smali
+--- a/com/oplus/screenrecorder/floatwindow/view/q1.smali
++++ b/com/oplus/screenrecorder/floatwindow/view/q1.smali
 @@ -565,9 +565,30 @@
  .method protected F()Lcom/oplus/screenrecorder/floatwindow/view/f0;
      .registers 4
@@ -96,10 +93,9 @@ index c4fe55a..2fcaddf 100644
      new-instance v0, Lcom/oplus/screenrecorder/floatwindow/view/e0;
  
      invoke-virtual {p0}, Lcom/oplus/screenrecorder/floatwindow/view/e;->K()Landroid/content/Context;
-diff --git a/classes3/com/oplus/screenrecorder/setting/m0.smali b/classes3/com/oplus/screenrecorder/setting/m0.smali
-index 4b8c16c..e2bc418 100644
---- a/classes3/com/oplus/screenrecorder/setting/m0.smali
-+++ b/classes3/com/oplus/screenrecorder/setting/m0.smali
+diff -ruN a/com/oplus/screenrecorder/setting/m0.smali b/com/oplus/screenrecorder/setting/m0.smali
+--- a/com/oplus/screenrecorder/setting/m0.smali
++++ b/com/oplus/screenrecorder/setting/m0.smali
 @@ -3070,14 +3070,14 @@
  
      if-nez p0, :cond_a
@@ -243,10 +239,9 @@ index 4b8c16c..e2bc418 100644
  
      return v2
  
-diff --git a/classes3/d7/m.smali b/classes3/d7/m.smali
-index 7f76dd6..00b2bc0 100644
---- a/classes3/d7/m.smali
-+++ b/classes3/d7/m.smali
+diff -ruN a/d7/m.smali b/d7/m.smali
+--- a/d7/m.smali
++++ b/d7/m.smali
 @@ -308,17 +308,17 @@
  .end method
  

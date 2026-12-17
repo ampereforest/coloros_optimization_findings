@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.app.Person;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -31,11 +32,20 @@ import java.time.Duration;
 /**
  * "Indicator location" for OplusScreenRecorder.
  *
- * <p>Live alerts (default since v2, versionCode 170006007): no floating window ({@link LiveIndicator}); the
- * recording notification is posted as an Android 17 Live Update (MetricStyle stopwatch,
- * requestPromotedOngoing). SystemUI's SeedlingPlugin shows promoted MetricStyle notifications of any package
- * as a Live Alert capsule, which needs neither UMS nor the OCS card authorization that the project-key
- * re-sign breaks.
+ * <p>Live alerts (default since v2, versionCode 170006007; clean-install/clear-data resilient since v2.3,
+ * versionCode 170006008): no floating window ({@link LiveIndicator}); the recording notification enters
+ * ColorOS Live Alerts directly through SystemUI's SeedlingPlugin without UMS or the OCS card authorization
+ * that custom re-signing breaks.
+ * <ul>
+ *   <li>When {@link NotificationManager#canPostPromotedNotifications()} is true (normal boot / upgrade),
+ *       posts an Android 17 promoted {@link Notification.MetricStyle} Live Update ({@code liveAlertShowFlag=7}).
+ *   <li>When {@link NotificationManager#canPostPromotedNotifications()} is false (immediately after
+ *       {@code pm uninstall-system-updates} / {@code pm clear} before a reboot, when {@code resetAllModes}
+ *       clears {@code POST_PROMOTED_NOTIFICATIONS} and {@code OplusNotificationPromotedController} has not
+ *       re-run), falls back to {@link Notification.CallStyle#forOngoingCall} ({@code callType=2}), which
+ *       SystemUIPlugin admits to the notch capsule ({@code liveAlertShowFlag=1}) with the exact same
+ *       {@code oplus_small_icon} recording dot and chronometer without requiring {@code isPromotedOngoing}.
+ * </ul>
  * <p>Floating window: stock behaviour, untouched.
  *
  * <p>Called from smali hooks in classes3.dex; nothing here runs in a loop or on a timer.
@@ -211,6 +221,20 @@ public final class LiveUpdateMode {
         }
     }
 
+    private static boolean canPostPromoted(Context ctx) {
+        try {
+            NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+            return nm != null && nm.canPostPromotedNotifications();
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
+    private static Icon appIcon(Context ctx, Icon fallback) {
+        int res = ctx.getApplicationInfo().icon;
+        return res != 0 ? Icon.createWithResource(ctx, res) : fallback;
+    }
+
     private static Notification buildLiveUpdate(Context ctx, Notification stock, boolean running) {
         Icon smallIcon = stock.getSmallIcon();
         if (smallIcon == null) {
@@ -222,6 +246,7 @@ public final class LiveUpdateMode {
         if (base <= 0L || base > now) {
             base = now - passMs;
         }
+        CharSequence appName = ctx.getText(com.oplus.screenrecorder.common.R.string.app_name);
         CharSequence status = ctx.getText(running
                 ? com.oplus.screenrecorder.floatwindow.R.string.notify_recording_tips
                 : com.oplus.screenrecorder.floatwindow.R.string.notify_recording_paused);
@@ -230,19 +255,13 @@ public final class LiveUpdateMode {
         CharSequence line = running && isMicOn(ctx)
                 ? ctx.getText(com.oplus.screenrecorder.floatwindow.R.string.talkback_audio_mic_open)
                 : status;
-        Notification.Metric.TimeDifference elapsed = running
-                ? Notification.Metric.TimeDifference.forStopwatch(base,
-                        Notification.Metric.TimeDifference.FORMAT_CHRONOMETER)
-                : Notification.Metric.TimeDifference.forPausedStopwatch(Duration.ofMillis(passMs),
-                        Notification.Metric.TimeDifference.FORMAT_CHRONOMETER);
         Bundle capsule = new Bundle();
         capsule.putParcelable(EXTRA_CAPSULE_ICON, recordingDot());
 
         Notification.Builder builder = new Notification.Builder(ctx, stock.getChannelId())
                 .setSmallIcon(smallIcon)
-                .setContentTitle(ctx.getText(com.oplus.screenrecorder.common.R.string.app_name))
+                .setContentTitle(appName)
                 .setContentText(line)
-                .setStyle(new Notification.MetricStyle().addMetric(new Notification.Metric(elapsed, line)))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setColor(stock.color)
@@ -250,15 +269,42 @@ public final class LiveUpdateMode {
                 .setContentIntent(stock.contentIntent)
                 .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
                 .setRequestPromotedOngoing(true)
-                .addExtras(capsule)
-                .addAction(action(ctx, running
-                        ? com.oplus.screenrecorder.floatwindow.R.string.notify_recording_pause
-                        : com.oplus.screenrecorder.floatwindow.R.string.notify_recording_continue,
-                        ACTION_PAUSE_RESUME, REQUEST_PAUSE_RESUME))
-                .addAction(action(ctx, com.oplus.screenrecorder.floatwindow.R.string.permission_dialog_mic,
-                        ACTION_MIC, REQUEST_MIC))
-                .addAction(action(ctx, com.oplus.screenrecorder.floatwindow.R.string.notify_recording_stop,
-                        ACTION_STOP, REQUEST_STOP));
+                .addExtras(capsule);
+
+        Notification.Action pauseAction = action(ctx, running
+                ? com.oplus.screenrecorder.floatwindow.R.string.notify_recording_pause
+                : com.oplus.screenrecorder.floatwindow.R.string.notify_recording_continue,
+                ACTION_PAUSE_RESUME, REQUEST_PAUSE_RESUME);
+        Notification.Action micAction = action(ctx,
+                com.oplus.screenrecorder.floatwindow.R.string.permission_dialog_mic,
+                ACTION_MIC, REQUEST_MIC);
+
+        if (canPostPromoted(ctx)) {
+            Notification.Metric.TimeDifference elapsed = running
+                    ? Notification.Metric.TimeDifference.forStopwatch(base,
+                            Notification.Metric.TimeDifference.FORMAT_CHRONOMETER)
+                    : Notification.Metric.TimeDifference.forPausedStopwatch(Duration.ofMillis(passMs),
+                            Notification.Metric.TimeDifference.FORMAT_CHRONOMETER);
+            builder.setStyle(new Notification.MetricStyle().addMetric(new Notification.Metric(elapsed, line)))
+                    .addAction(pauseAction)
+                    .addAction(micAction)
+                    .addAction(action(ctx, com.oplus.screenrecorder.floatwindow.R.string.notify_recording_stop,
+                            ACTION_STOP, REQUEST_STOP));
+        } else {
+            // Post-uninstall/clear-data fallback before reboot: POST_PROMOTED_NOTIFICATIONS is reset to
+            // ignore by AppOpsService.resetAllModes, so MetricStyle cannot be promoted. Ongoing CallStyle
+            // (android.callType=2) is admitted to the Live Alerts notch capsule by SystemUIPlugin with the
+            // same oplus_small_icon red dot and chronometer without requiring isPromotedOngoing.
+            Person recorder = new Person.Builder()
+                    .setName(appName)
+                    .setIcon(appIcon(ctx, smallIcon))
+                    .build();
+            PendingIntent stopPending = pending(ctx, ACTION_STOP, REQUEST_STOP);
+            builder.setStyle(Notification.CallStyle.forOngoingCall(recorder, stopPending))
+                    .addAction(pauseAction)
+                    .addAction(micAction);
+        }
+
         if (running) {
             builder.setWhen(System.currentTimeMillis() - (now - base))
                     .setShowWhen(true)
@@ -285,12 +331,16 @@ public final class LiveUpdateMode {
         return icon;
     }
 
+    private static PendingIntent pending(Context ctx, String intentAction, int requestCode) {
+        Intent intent = new Intent(intentAction).setPackage(ctx.getPackageName());
+        return PendingIntent.getBroadcast(ctx, requestCode, intent,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
     /** Own-package broadcasts handled by NotificationControlMonitor, like the stock notification buttons. */
     private static Notification.Action action(Context ctx, int titleRes, String intentAction, int requestCode) {
-        Intent intent = new Intent(intentAction).setPackage(ctx.getPackageName());
-        PendingIntent pending = PendingIntent.getBroadcast(ctx, requestCode, intent,
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        return new Notification.Action.Builder((Icon) null, ctx.getText(titleRes), pending).build();
+        return new Notification.Action.Builder((Icon) null, ctx.getText(titleRes),
+                pending(ctx, intentAction, requestCode)).build();
     }
 
     /** "Indicator location" row click (RecordSettingFragment.e): native COUI single-choice dialog. */

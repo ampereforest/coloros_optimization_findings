@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build OplusScreenRecorder Live-Alerts Fix APK (v2.2, versionCode 170006007).
+"""Build OplusScreenRecorder Live-Alerts Fix APK (v2.3, versionCode 170006008).
 
 Replaces the dead-end UMS/NotificationManager "Indicator location" jump (broken by OCS
 authResultCode=1002 after re-signing OplusScreenRecorder.apk) with a native COUI bottom-sheet
@@ -8,8 +8,14 @@ chooser ("Live Alerts" default vs "Floating Window", persisted in Settings.Syste
 
 In Live Alerts mode:
   - Suppresses the stock FloatView with a leak-free `LiveIndicator` (preserves selfie camera).
-  - Posts an Android 17 promoted `Notification.MetricStyle` Live Update (no OCS/UMS/cloud
-    allowlist required by SystemUIPlugin).
+  - When `NotificationManager.canPostPromotedNotifications()` is true (normal boot / upgrade),
+    posts an Android 17 promoted `Notification.MetricStyle` Live Update (`liveAlertShowFlag=7`,
+    no OCS/UMS/cloud allowlist required by SystemUIPlugin).
+  - When `NotificationManager.canPostPromotedNotifications()` is false (immediately after
+    `pm uninstall-system-updates` + `pm clear` before a reboot, when `AppOpsService.resetAllModes`
+    wipes `POST_PROMOTED_NOTIFICATIONS` and `OplusNotificationPromotedController` has not re-run),
+    falls back to ongoing `Notification.CallStyle.forOngoingCall` (`callType=2`, `liveAlertShowFlag=1`)
+    so the Live Alerts notch capsule still appears immediately without a reboot.
   - Draws a capsule-only coral-red recording dot (`#FF6C61`, 96x96 transparent bitmap) in
     `extras["oplus_small_icon"]` while leaving app/launcher/QS icons 100% stock.
   - Adds a 3rd notification action (Microphone) wired through the stock non-exported
@@ -18,7 +24,7 @@ In Live Alerts mode:
 
 APK delta vs base (v17.6.6, vc 170006006):
   - `classes.dex`, `classes2.dex`, `resources.arsc`, `res/`: byte-identical (preserves RROs).
-  - `AndroidManifest.xml`: 4-byte `android:versionCode` bump (170006006 -> 170006007), same size.
+  - `AndroidManifest.xml`: 4-byte `android:versionCode` bump (170006006 -> 170006008), same size.
   - `classes3.dex`: 7 smali hooks across 4 classes (5 `.smali` files), reassembled with `smali -a 35`.
   - `classes4.dex`: compiled from `src/screenrecorder-livealert/src/` against Android 17
     `android.jar` + compile-only `stubs/` (stubs are never packaged).
@@ -370,7 +376,7 @@ def parse_args() -> argparse.Namespace:
     repo_root = Path(__file__).resolve().parent.parent
     default_root = repo_root / "src/screenrecorder-livealert"
 
-    ap = argparse.ArgumentParser(description="Build OplusScreenRecorder Live-Alerts Fix APK (v2.2).")
+    ap = argparse.ArgumentParser(description="Build OplusScreenRecorder Live-Alerts Fix APK (v2.3).")
     ap.add_argument("--in-apk", type=Path, required=True, help="Base OplusScreenRecorder.apk (vc 170006006)")
     ap.add_argument("--out-apk", type=Path, required=True, help="Output APK path")
     ap.add_argument("--src-dir", type=Path, default=default_root / "src", help="Java source directory")
@@ -387,7 +393,7 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--aapt2", default=None)
     ap.add_argument("--no-debug-info", action="store_true", help="Pass --debug-info false to baksmali")
     ap.add_argument("--base-version-code", type=int, default=170006006)
-    ap.add_argument("--version-code", type=int, default=170006007)
+    ap.add_argument("--version-code", type=int, default=170006008)
     ap.add_argument("--skip-version-bump", action="store_true", help="Leave AndroidManifest.xml unchanged")
     ap.add_argument("--expected-in-sha256", default=None, help="Optional SHA-256 check for --in-apk")
     ap.add_argument("--keystore", type=Path, default=os.environ.get("SR_KEYSTORE"), help="Signing keystore (.p12/.jks)")
