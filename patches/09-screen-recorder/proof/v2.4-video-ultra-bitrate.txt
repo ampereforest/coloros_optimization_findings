@@ -1,0 +1,24 @@
+# OplusScreenRecorder v2.4 (vc 170006009) — Real Video-Player Ultra 32 Mbps + 120 fps Bitrate Verification
+video_stream: h264 (High) 1200x2670 dur=17.24s frames=2177 avg_fps=126.30
+overall_video_mbps: 6.40 (file_size=14103106 B)
+audio_stream: aac 48000Hz 128 kbps
+sec  frames  video_mbps
+  0     129        2.82
+  1     130        3.56
+  2     123        3.34
+  3     125        6.59
+  4     143       15.42
+  5     122        3.81
+  6     123        3.93
+  7     122        3.59
+  8     122        3.37
+  9     122        3.63
+ 10     122        3.70
+ 11     122        3.86
+ 12     120        3.43
+ 13     138       15.58
+ 14     146       14.26
+ 15     122        8.59
+ 16     120        8.85
+ 17      26        2.05
+PEAK_1S_MBPS=15.58

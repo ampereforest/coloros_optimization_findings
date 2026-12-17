@@ -33,18 +33,28 @@ import java.time.Duration;
  * "Indicator location" for OplusScreenRecorder.
  *
  * <p>Live alerts (default since v2, versionCode 170006007; clean-install/clear-data resilient since v2.3,
- * versionCode 170006008): no floating window ({@link LiveIndicator}); the recording notification enters
- * ColorOS Live Alerts directly through SystemUI's SeedlingPlugin without UMS or the OCS card authorization
- * that custom re-signing breaks.
+ * versionCode 170006008; clean expanded-card/shade CallStyle fallback since v2.4, versionCode 170006009):
+ * no floating window ({@link LiveIndicator}); the recording notification enters ColorOS Live Alerts
+ * directly through SystemUI's SeedlingPlugin without UMS or the OCS card authorization that custom
+ * re-signing breaks.
  * <ul>
  *   <li>When {@link NotificationManager#canPostPromotedNotifications()} is true (normal boot / upgrade),
- *       posts an Android 17 promoted {@link Notification.MetricStyle} Live Update ({@code liveAlertShowFlag=7}).
+ *       posts an Android 17 promoted {@link Notification.MetricStyle} Live Update ({@code liveAlertShowFlag=7})
+ *       with 3 controls ({@code Pause/Resume · Microphone · Done}).
  *   <li>When {@link NotificationManager#canPostPromotedNotifications()} is false (immediately after
  *       {@code pm uninstall-system-updates} / {@code pm clear} before a reboot, when {@code resetAllModes}
  *       clears {@code POST_PROMOTED_NOTIFICATIONS} and {@code OplusNotificationPromotedController} has not
  *       re-run), falls back to {@link Notification.CallStyle#forOngoingCall} ({@code callType=2}), which
  *       SystemUIPlugin admits to the notch capsule ({@code liveAlertShowFlag=1}) with the exact same
  *       {@code oplus_small_icon} recording dot and chronometer without requiring {@code isPromotedOngoing}.
+ *       To prevent the CallStyle fallback from showing an End Call phone icon or dark low-contrast text,
+ *       v2.4 strips {@code android.hangUpIntent} post-build (so {@code CallStyleDataConverter} omits the
+ *       negative phone action on the expanded capsule card &amp; AoD card), places {@code Pause}, {@code Done},
+ *       and {@code Microphone} in user action slots 1–3 (so the expanded capsule card's {@code .take(3)}
+ *       renders only {@code Pause · Done} while the shade's reversed 3-button cap drops {@code Hang up}
+ *       completely and renders {@code Pause · Done · Microphone}), and sets {@code oplus_key_action_type=1}
+ *       + {@code oplus_bg_color=0x36B0B0B0} so ColorOS preserves frosted-glass pills with bright white text
+ *       in both Light and Dark modes.
  * </ul>
  * <p>Floating window: stock behaviour, untouched.
  *
@@ -86,6 +96,16 @@ public final class LiveUpdateMode {
     private static final int RECORDING_DOT_COLOR = 0xFFFF6C61;
     private static final int DOT_CANVAS_PX = 96;
     private static final float DOT_DIAMETER_RATIO = 0.47f;
+
+    /** SystemUIPlugin CallStyleDataConverter extras for clean 2-button bright-text fallback cards. */
+    private static final String EXTRA_KEY_ACTION_TYPE = "oplus_key_action_type";
+    private static final String EXTRA_KEY_ACTION_CONFIG = "oplus_key_action_config";
+    private static final String EXTRA_HANG_UP_INTENT = "android.hangUpIntent";
+    /**
+     * 0x36B0B0B0 (917549232) over #FF1A1A1A dark glass: contrast 1.53 (>= 1.3 keeps translucent alpha)
+     * and RGB luminance 0.434 (<= 0.5 forces bright white textColor 0x7f060501 in CallStyleDataConverter).
+     */
+    private static final String CALL_STYLE_PILL_CONFIG = "{\"oplus_bg_color\":917549232}";
 
     private static volatile long sChronoBase;
     private static volatile long sPassMs;
@@ -271,15 +291,15 @@ public final class LiveUpdateMode {
                 .setRequestPromotedOngoing(true)
                 .addExtras(capsule);
 
-        Notification.Action pauseAction = action(ctx, running
-                ? com.oplus.screenrecorder.floatwindow.R.string.notify_recording_pause
-                : com.oplus.screenrecorder.floatwindow.R.string.notify_recording_continue,
-                ACTION_PAUSE_RESUME, REQUEST_PAUSE_RESUME);
         Notification.Action micAction = action(ctx,
                 com.oplus.screenrecorder.floatwindow.R.string.permission_dialog_mic,
                 ACTION_MIC, REQUEST_MIC);
-
-        if (canPostPromoted(ctx)) {
+        boolean promoted = canPostPromoted(ctx);
+        if (promoted) {
+            Notification.Action pauseAction = action(ctx, running
+                    ? com.oplus.screenrecorder.floatwindow.R.string.notify_recording_pause
+                    : com.oplus.screenrecorder.floatwindow.R.string.notify_recording_continue,
+                    ACTION_PAUSE_RESUME, REQUEST_PAUSE_RESUME);
             Notification.Metric.TimeDifference elapsed = running
                     ? Notification.Metric.TimeDifference.forStopwatch(base,
                             Notification.Metric.TimeDifference.FORMAT_CHRONOMETER)
@@ -295,13 +315,28 @@ public final class LiveUpdateMode {
             // ignore by AppOpsService.resetAllModes, so MetricStyle cannot be promoted. Ongoing CallStyle
             // (android.callType=2) is admitted to the Live Alerts notch capsule by SystemUIPlugin with the
             // same oplus_small_icon red dot and chronometer without requiring isPromotedOngoing.
+            // Strip android.hangUpIntent post-build so CallStyleDataConverter.t() returns null (zero
+            // End-Call phone icon on expanded/AoD cards), and add [Pause, Done, Microphone] so:
+            //   - Expanded capsule card (.take(3) on [HangUp, Pause, Done, Mic]) renders clean [Pause] [Done]
+            //     with bright white text on translucent frosted glass pills (zero End-Call icon).
+            //   - Notification shade (CallStyle.makeCallLayout reverses to put HangUp last at index 3, and
+            //     getEffectiveActions caps at 3 non-blank actions) drops HangUp completely and renders
+            //     [Pause] [Done] [Microphone] (zero "Hang up" button, working mic toggle).
             Person recorder = new Person.Builder()
                     .setName(appName)
                     .setIcon(appIcon(ctx, smallIcon))
                     .build();
             PendingIntent stopPending = pending(ctx, ACTION_STOP, REQUEST_STOP);
+            Notification.Action callPause = styledAction(ctx, running
+                    ? com.oplus.screenrecorder.floatwindow.R.string.notify_recording_pause
+                    : com.oplus.screenrecorder.floatwindow.R.string.notify_recording_continue,
+                    ACTION_PAUSE_RESUME, REQUEST_PAUSE_RESUME);
+            Notification.Action callStop = styledAction(ctx,
+                    com.oplus.screenrecorder.floatwindow.R.string.notify_recording_stop,
+                    ACTION_STOP, REQUEST_STOP);
             builder.setStyle(Notification.CallStyle.forOngoingCall(recorder, stopPending))
-                    .addAction(pauseAction)
+                    .addAction(callPause)
+                    .addAction(callStop)
                     .addAction(micAction);
         }
 
@@ -313,7 +348,11 @@ public final class LiveUpdateMode {
             builder.setShowWhen(false)
                     .setShortCriticalText(status.toString());
         }
-        return builder.build();
+        Notification built = builder.build();
+        if (!promoted && built.extras != null) {
+            built.extras.remove(EXTRA_HANG_UP_INTENT);
+        }
+        return built;
     }
 
     /** Solid recording dot on a transparent square, drawn once; the plugin scales it into the capsule slot. */
@@ -341,6 +380,17 @@ public final class LiveUpdateMode {
     private static Notification.Action action(Context ctx, int titleRes, String intentAction, int requestCode) {
         return new Notification.Action.Builder((Icon) null, ctx.getText(titleRes),
                 pending(ctx, intentAction, requestCode)).build();
+    }
+
+    /** CallStyle fallback action styled with frosted glass pill and bright white text in SystemUIPlugin. */
+    private static Notification.Action styledAction(Context ctx, int titleRes, String intentAction, int requestCode) {
+        Bundle extras = new Bundle();
+        extras.putInt(EXTRA_KEY_ACTION_TYPE, 1);
+        extras.putString(EXTRA_KEY_ACTION_CONFIG, CALL_STYLE_PILL_CONFIG);
+        return new Notification.Action.Builder((Icon) null, ctx.getText(titleRes),
+                pending(ctx, intentAction, requestCode))
+                .addExtras(extras)
+                .build();
     }
 
     /** "Indicator location" row click (RecordSettingFragment.e): native COUI single-choice dialog. */
